@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Reforma Studio — Gestão de Projetos</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* ===== RESET & BASE ===== */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f6f3;--surface:#ffffff;--border:#e4e2db;--border2:#ccc9c0;
+  --text:#1a1916;--muted:#6b6960;--hint:#a09e96;
+  --blue:#185FA5;--blue-bg:#E6F1FB;--blue-mid:#378ADD;
+  --green:#3B6D11;--green-bg:#EAF3DE;
+  --amber:#854F0B;--amber-bg:#FAEEDA;
+  --red:#A32D2D;--red-bg:#FCEBEB;
+  --radius:10px;--radius-sm:7px;
+  --shadow:0 1px 3px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.05);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
+button{cursor:pointer;font-family:inherit;font-size:14px}
+input,textarea,select{font-family:inherit;font-size:14px}
+a{color:var(--blue);text-decoration:none}
+
+/* ===== AUTH ===== */
+#auth-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:1rem}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;width:100%;max-width:400px;box-shadow:var(--shadow)}
+.auth-logo{font-size:20px;font-weight:600;color:var(--text);margin-bottom:.25rem}
+.auth-sub{color:var(--muted);font-size:13px;margin-bottom:1.75rem}
+.auth-tabs{display:flex;gap:0;margin-bottom:1.5rem;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden}
+.auth-tab{flex:1;padding:8px;border:none;background:transparent;color:var(--muted);font-size:13px;transition:all .15s}
+.auth-tab.active{background:var(--blue);color:#fff;font-weight:500}
+.field{margin-bottom:1rem}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:500;text-transform:uppercase;letter-spacing:.4px}
+.field input,.field select{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);outline:none;transition:border .15s}
+.field input:focus,.field select:focus{border-color:var(--blue-mid)}
+.btn-primary{width:100%;padding:10px;background:var(--blue);color:#fff;border:none;border-radius:var(--radius-sm);font-weight:500;font-size:14px;transition:opacity .15s}
+.btn-primary:hover{opacity:.9}
+.auth-err{color:var(--red);font-size:12px;margin-top:.75rem;text-align:center}
+
+/* ===== APP LAYOUT ===== */
+#app-screen{display:none;min-height:100vh}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:10}
+.sidebar-logo{padding:1.25rem 1rem;border-bottom:1px solid var(--border)}
+.sidebar-logo-text{font-size:15px;font-weight:600;color:var(--text)}
+.sidebar-logo-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.sidebar-user{padding:.75rem 1rem;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+.avatar-sm{width:30px;height:30px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.user-name{font-size:13px;font-weight:500;flex:1}
+.user-role{font-size:11px;color:var(--muted)}
+.sidebar-projects{flex:1;overflow-y:auto;padding:.75rem .5rem}
+.sidebar-label{font-size:11px;color:var(--hint);font-weight:600;text-transform:uppercase;letter-spacing:.5px;padding:.5rem .5rem .25rem}
+.proj-item{padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;margin-bottom:2px;border:1px solid transparent;transition:all .15s}
+.proj-item:hover{background:var(--bg)}
+.proj-item.active{background:var(--blue-bg);border-color:rgba(24,95,165,.2)}
+.proj-name{font-size:13px;font-weight:500;color:var(--text)}
+.proj-type{font-size:11px;color:var(--muted);margin-top:1px}
+.proj-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px}
+.dot-em_andamento{background:var(--blue-mid)}
+.dot-concluido{background:var(--green)}
+.dot-pausado{background:#EF9F27}
+.sidebar-bottom{padding:.75rem 1rem;border-top:1px solid var(--border)}
+.btn-logout{width:100%;padding:7px;border:1px solid var(--border);border-radius:var(--radius-sm);background:transparent;color:var(--muted);font-size:13px;transition:all .15s}
+.btn-logout:hover{background:var(--bg);color:var(--text)}
+
+.main{margin-left:240px;padding:1.5rem;min-height:100vh}
+.main-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;gap:1rem}
+.main-title{font-size:20px;font-weight:600;color:var(--text)}
+.main-sub{font-size:13px;color:var(--muted);margin-top:3px}
+.btn-add{padding:8px 16px;background:var(--blue);color:#fff;border:none;border-radius:var(--radius-sm);font-weight:500;display:flex;align-items:center;gap:6px;transition:opacity .15s;white-space:nowrap}
+.btn-add:hover{opacity:.9}
+
+/* ===== TABS ===== */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.client-header-bar{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.avatar-lg{width:44px;height:44px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tabs-bar{display:flex;padding:0 1.25rem;border-bottom:1px solid var(--border);overflow-x:auto;gap:0}
+.tab{padding:11px 16px;font-size:13px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s;display:flex;align-items:center;gap:5px}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue);font-weight:500}
+.tab-content{padding:1.25rem;display:none}
+.tab-content.visible{display:block}
+
+/* ===== STATUS BADGES ===== */
+.badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500}
+.badge-em_andamento{background:var(--blue-bg);color:var(--blue)}
+.badge-concluido{background:var(--green-bg);color:var(--green)}
+.badge-pausado{background:var(--amber-bg);color:var(--amber)}
+
+/* ===== VISÃO GERAL ===== */
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.25rem}
+.metric{background:var(--bg);border-radius:var(--radius-sm);padding:12px}
+.metric-label{font-size:11px;color:var(--hint);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.metric-value{font-size:22px;font-weight:600}
+.metric-value.blue{color:var(--blue)}
+.metric-value.green{color:var(--green)}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.25rem}
+.info-item .lbl{font-size:11px;color:var(--hint);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+.info-item .val{font-size:13px;color:var(--text)}
+.next-action-box{background:var(--blue-bg);border:1px solid rgba(24,95,165,.2);border-radius:var(--radius-sm);padding:12px}
+.next-action-box .na-title{font-size:13px;font-weight:500;color:var(--blue)}
+.next-action-box .na-date{font-size:12px;color:var(--blue-mid);margin-top:3px}
+.progress-bar{height:5px;background:var(--border);border-radius:3px;overflow:hidden;margin-bottom:1.25rem}
+.progress-fill{height:100%;background:var(--blue);border-radius:3px;transition:width .4s}
+
+/* ===== STAGES ===== */
+.stages-list{display:flex;flex-direction:column;gap:7px}
+.stage-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);transition:all .15s}
+.stage-row.done{background:var(--green-bg);border-color:#C0DD97}
+.stage-row.current{background:var(--blue-bg);border-color:#B5D4F4}
+.stage-row.pending{background:var(--bg)}
+.stage-icon{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.stage-icon.done{background:var(--green);color:#fff}
+.stage-icon.current{background:var(--blue);color:#fff}
+.stage-icon.pending{background:var(--surface);border:1px solid var(--border);color:var(--hint)}
+.stage-info{flex:1}
+.stage-name{font-size:13px;font-weight:500;color:var(--text)}
+.stage-date{font-size:11px;color:var(--muted);margin-top:2px}
+.stage-actions{display:flex;gap:6px;align-items:center}
+.btn-approve{padding:4px 12px;border-radius:20px;border:none;font-size:12px;font-weight:500;background:var(--blue);color:#fff;transition:opacity .15s}
+.btn-approve:hover{opacity:.85}
+.btn-approve:disabled{background:var(--green);cursor:default;opacity:1}
+.approved-tag{font-size:11px;padding:3px 10px;border-radius:20px;background:var(--green-bg);color:var(--green);font-weight:500}
+.stage-status-tag{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:500}
+.tag-done{background:var(--green-bg);color:var(--green)}
+.tag-current{background:var(--blue-bg);color:var(--blue)}
+.tag-pending{background:var(--bg);color:var(--hint);border:1px solid var(--border)}
+.architect-controls{margin-bottom:1rem;display:flex;gap:8px;align-items:center}
+.btn-sm{padding:5px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--muted);font-size:12px;font-weight:500;transition:all .15s}
+.btn-sm:hover{background:var(--bg);color:var(--text)}
+.btn-sm.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn-sm.primary:hover{opacity:.9}
+
+/* ===== FEEDBACKS ===== */
+.feedback-list{display:flex;flex-direction:column;gap:10px}
+.feedback-card{padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.fb-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.fb-author{font-size:13px;font-weight:500}
+.fb-date{font-size:11px;color:var(--hint)}
+.fb-text{font-size:13px;color:var(--muted);line-height:1.55}
+.fb-bottom{display:flex;align-items:center;gap:8px;margin-top:6px}
+.stars{color:#BA7517;font-size:13px}
+.fb-tag{font-size:11px;padding:2px 8px;border-radius:20px;font-weight:500}
+.fb-tag-positivo{background:var(--green-bg);color:var(--green)}
+.fb-tag-melhoria{background:var(--amber-bg);color:var(--amber)}
+.fb-tag-neutro{background:var(--bg);color:var(--muted);border:1px solid var(--border)}
+.feedback-form{margin-top:1rem;padding:1rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg)}
+.feedback-form textarea{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);resize:vertical;min-height:80px;outline:none;margin-bottom:.75rem}
+.feedback-form textarea:focus{border-color:var(--blue-mid)}
+.rating-row{display:flex;align-items:center;gap:1rem;margin-bottom:.75rem;flex-wrap:wrap}
+.rating-stars span{font-size:22px;cursor:pointer;transition:opacity .15s}
+.rating-stars span:hover{opacity:.7}
+.form-actions{display:flex;gap:8px}
+select.form-select{padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);outline:none}
+select.form-select:focus{border-color:var(--blue-mid)}
+
+/* ===== HISTORY ===== */
+.history-list{display:flex;flex-direction:column}
+.hist-item{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.hist-item:last-child{border-bottom:none}
+.hist-dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.dot-blue{background:var(--blue-mid)}
+.dot-green{background:var(--green)}
+.dot-amber{background:#EF9F27}
+.dot-gray{background:var(--hint)}
+.dot-red{background:var(--red)}
+.hist-action{font-size:13px;color:var(--text)}
+.hist-time{font-size:11px;color:var(--hint);margin-top:2px}
+
+/* ===== FINANCIAL ===== */
+.fin-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
+.fin-row:last-child{border-bottom:none}
+.fin-label{color:var(--muted)}
+.fin-val{font-weight:500}
+.fin-val.green{color:var(--green)}
+.fin-val.amber{color:var(--amber)}
+.fin-total{display:flex;align-items:center;justify-content:space-between;padding:12px 0 0;font-size:15px;font-weight:600;border-top:2px solid var(--border);margin-top:4px}
+
+/* ===== MODAL ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:1rem}
+.modal{background:var(--surface);border-radius:var(--radius);width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.18)}
+.modal-header{padding:1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-size:15px;font-weight:600}
+.modal-close{width:28px;height:28px;border-radius:50%;border:none;background:var(--bg);color:var(--muted);font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.modal-close:hover{background:var(--border);color:var(--text)}
+.modal-body{padding:1.25rem}
+.modal-footer{padding:1rem 1.25rem;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+.btn-cancel{padding:8px 16px;border:1px solid var(--border);border-radius:var(--radius-sm);background:transparent;color:var(--muted);font-size:13px;transition:all .15s}
+.btn-cancel:hover{background:var(--bg)}
+.btn-save{padding:8px 16px;background:var(--blue);color:#fff;border:none;border-radius:var(--radius-sm);font-size:13px;font-weight:500;transition:opacity .15s}
+.btn-save:hover{opacity:.9}
+
+/* ===== EMPTY / LOADING ===== */
+.empty{text-align:center;padding:2.5rem 1rem;color:var(--hint);font-size:13px}
+.loading{text-align:center;padding:2rem;color:var(--hint);font-size:13px}
+.no-project{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:300px;color:var(--hint);gap:8px}
+.no-project p{font-size:14px}
+
+/* ===== TOAST ===== */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--text);color:#fff;padding:10px 16px;border-radius:var(--radius-sm);font-size:13px;z-index:200;opacity:0;transform:translateY(8px);transition:all .25s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- ===== AUTH ===== -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">Reforma Studio</div>
+    <div class="auth-sub">Gestão de projetos e obras</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="setAuthTab('login')">Entrar</button>
+      <button class="auth-tab" onclick="setAuthTab('signup')">Criar conta</button>
+    </div>
+    <div id="form-login">
+      <div class="field"><label>E-mail</label><input id="login-email" type="email" placeholder="seu@email.com"/></div>
+      <div class="field"><label>Senha</label><input id="login-pass" type="password" placeholder="••••••••"/></div>
+      <button class="btn-primary" onclick="doLogin()">Entrar</button>
+    </div>
+    <div id="form-signup" style="display:none">
+      <div class="field"><label>Nome completo</label><input id="su-name" type="text" placeholder="Seu nome"/></div>
+      <div class="field"><label>E-mail</label><input id="su-email" type="email" placeholder="seu@email.com"/></div>
+      <div class="field"><label>Senha</label><input id="su-pass" type="password" placeholder="Mínimo 6 caracteres"/></div>
+      <div class="field"><label>Você é</label>
+        <select id="su-role">
+          <option value="architect">Arquiteto / responsável</option>
+          <option value="client">Cliente</option>
+        </select>
+      </div>
+      <div class="field"><label>Telefone (opcional)</label><input id="su-phone" type="tel" placeholder="(11) 99999-0000"/></div>
+      <button class="btn-primary" onclick="doSignup()">Criar conta</button>
+    </div>
+    <div class="auth-err" id="auth-err"></div>
+  </div>
+</div>
+
+<!-- ===== APP ===== -->
+<div id="app-screen">
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-text">Reforma Studio</div>
+      <div class="sidebar-logo-sub">Gestão de projetos</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="avatar-sm" id="sb-avatar">--</div>
+      <div>
+        <div class="user-name" id="sb-name">—</div>
+        <div class="user-role" id="sb-role">—</div>
+      </div>
+    </div>
+    <div class="sidebar-projects">
+      <div class="sidebar-label">Projetos</div>
+      <div id="project-list"></div>
+    </div>
+    <div class="sidebar-bottom">
+      <button class="btn-logout" onclick="doLogout()">Sair da conta</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div id="no-project" class="no-project" style="display:none">
+      <p>Nenhum projeto selecionado</p>
+      <small>Selecione ou crie um projeto na barra lateral</small>
+    </div>
+    <div id="project-view" style="display:none">
+      <div class="main-header">
+        <div>
+          <div class="main-title" id="view-name">—</div>
+          <div class="main-sub" id="view-sub">—</div>
+        </div>
+        <div style="display:flex;gap:8px" id="architect-actions"></div>
+      </div>
+      <div class="card">
+        <div class="client-header-bar">
+          <div class="avatar-lg" id="view-avatar">—</div>
+          <div style="flex:1">
+            <div style="font-size:15px;font-weight:500" id="view-client">—</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px" id="view-meta">—</div>
+          </div>
+          <span class="badge" id="view-status">—</span>
+        </div>
+        <div class="tabs-bar">
+          <div class="tab active" onclick="switchTab('overview',this)">📊 Visão geral</div>
+          <div class="tab" onclick="switchTab('projeto',this)">📐 Projeto</div>
+          <div class="tab" onclick="switchTab('obra',this)">🏗 Obra</div>
+          <div class="tab" onclick="switchTab('feedbacks',this)">💬 Feedbacks</div>
+          <div class="tab" onclick="switchTab('historico',this)">🕓 Histórico</div>
+          <div class="tab" id="tab-fin-btn" onclick="switchTab('financeiro',this)">💰 Financeiro</div>
+        </div>
+        <div class="tab-content visible" id="tab-overview"></div>
+        <div class="tab-content" id="tab-projeto"></div>
+        <div class="tab-content" id="tab-obra"></div>
+        <div class="tab-content" id="tab-feedbacks"></div>
+        <div class="tab-content" id="tab-historico"></div>
+        <div class="tab-content" id="tab-financeiro"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL NOVO PROJETO ===== -->
+<div class="modal-overlay" id="modal-project" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Novo projeto</span>
+      <button class="modal-close" onclick="closeModal('modal-project')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Nome do projeto / cliente</label><input id="np-name" type="text" placeholder="Ex: Família Silva — Reforma Apartamento"/></div>
+      <div class="field"><label>Tipo</label><select id="np-type"><option>Reforma residencial</option><option>Reforma comercial</option><option>Retrofit</option><option>Projeto novo</option><option>Interiores</option></select></div>
+      <div class="field"><label>Endereço da obra</label><input id="np-address" type="text" placeholder="Rua, número — Bairro"/></div>
+      <div class="field"><label>Área (m²)</label><input id="np-area" type="number" placeholder="Ex: 120"/></div>
+      <div class="field"><label>Data de início</label><input id="np-start" type="date"/></div>
+      <div class="field"><label>Valor do contrato (R$)</label><input id="np-value" type="number" placeholder="Ex: 150000"/></div>
+      <div class="field"><label>E-mail do cliente (para acesso)</label><input id="np-client-email" type="email" placeholder="cliente@email.com"/></div>
+      <div class="field"><label>Próxima ação</label><input id="np-action" type="text" placeholder="Ex: Apresentar anteprojeto"/></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('modal-project')">Cancelar</button>
+      <button class="btn-save" onclick="saveProject()">Criar projeto</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL NOVA ETAPA ===== -->
+<div class="modal-overlay" id="modal-stage" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-stage-title">Nova etapa</span>
+      <button class="modal-close" onclick="closeModal('modal-stage')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Nome da etapa</label><input id="ns-name" type="text" placeholder="Ex: Anteprojeto"/></div>
+      <div class="field"><label>Data prevista</label><input id="ns-date" type="date"/></div>
+      <div class="field"><label>Status</label>
+        <select id="ns-status">
+          <option value="pending">Pendente</option>
+          <option value="current">Em andamento</option>
+          <option value="done">Concluído</option>
+        </select>
+      </div>
+      <div class="field" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="ns-approval" style="width:auto"/>
+        <label for="ns-approval" style="text-transform:none;font-size:13px;letter-spacing:0">Requer aprovação do cliente</label>
+      </div>
+      <div class="field"><label>Observações</label><textarea id="ns-notes" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);resize:vertical;outline:none;min-height:70px"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('modal-stage')">Cancelar</button>
+      <button class="btn-save" onclick="saveStage()">Salvar etapa</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// CONFIGURAÇÃO SUPABASE
+// Substitua pelas suas credenciais do painel Supabase:
+// Settings > API > Project URL e anon public key
+// ============================================================
+const SUPABASE_URL = 'https://zwqbpxjhuasuaptgghvl.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3cWJweGpodWFzdWFwdGdnaHZsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3NDU5MTAsImV4cCI6MjA5NTMyMTkxMH0.TxAkg6dMzJNlPrA32KasSAqur4wHpbOzHc9VYJVaZsg';
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let currentProfile = null;
+let currentProject = null;
+let projects = [];
+let addingStageType = null;
+
+// ===== TOAST =====
+function toast(msg, dur=2800){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),dur);
+}
+
+// ===== AUTH =====
+function setAuthTab(tab){
+  document.getElementById('form-login').style.display=tab==='login'?'block':'none';
+  document.getElementById('form-signup').style.display=tab==='signup'?'block':'none';
+  document.querySelectorAll('.auth-tab').forEach((el,i)=>el.classList.toggle('active',(tab==='login'&&i===0)||(tab==='signup'&&i===1)));
+  document.getElementById('auth-err').textContent='';
+}
+
+async function doLogin(){
+  const email=document.getElementById('login-email').value.trim();
+  const pass=document.getElementById('login-pass').value;
+  const {error}=await sb.auth.signInWithPassword({email,password:pass});
+  if(error){document.getElementById('auth-err').textContent=error.message;}
+}
+
+async function doSignup(){
+  const name=document.getElementById('su-name').value.trim();
+  const email=document.getElementById('su-email').value.trim();
+  const pass=document.getElementById('su-pass').value;
+  const role=document.getElementById('su-role').value;
+  const phone=document.getElementById('su-phone').value.trim();
+  if(!name||!email||!pass){document.getElementById('auth-err').textContent='Preencha todos os campos obrigatórios.';return;}
+  const {error}=await sb.auth.signUp({email,password:pass,options:{data:{name,role,phone}}});
+  if(error){document.getElementById('auth-err').textContent=error.message;}
+  else{document.getElementById('auth-err').style.color='var(--green)';document.getElementById('auth-err').textContent='Conta criada! Verifique seu e-mail.';}
+}
+
+async function doLogout(){
+  await sb.auth.signOut();
+  document.getElementById('auth-screen').style.display='flex';
+  document.getElementById('app-screen').style.display='none';
+  currentUser=null;currentProfile=null;currentProject=null;
+}
+
+// ===== SESSION =====
+sb.auth.onAuthStateChange(async(event,session)=>{
+  if(session){
+    currentUser=session.user;
+    await loadProfile();
+    await loadProjects();
+    document.getElementById('auth-screen').style.display='none';
+    document.getElementById('app-screen').style.display='block';
+    if(projects.length>0) selectProject(projects[0].id);
+    else showNoProject();
+  }
+});
+
+async function loadProfile(){
+  const {data}=await sb.from('profiles').select('*').eq('id',currentUser.id).single();
+  currentProfile=data;
+  if(data){
+    const initials=data.name.split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+    document.getElementById('sb-avatar').textContent=initials;
+    document.getElementById('sb-name').textContent=data.name;
+    document.getElementById('sb-role').textContent=data.role==='architect'?'Arquiteto':'Cliente';
+    if(data.role==='architect'){
+      document.querySelector('.sidebar-projects').insertAdjacentHTML('afterbegin',
+        `<button class="btn-add" style="width:100%;margin-bottom:.75rem;justify-content:center" onclick="openModal('modal-project')">+ Novo projeto</button>`);
+    }
+  }
+}
+
+async function loadProjects(){
+  const {data}=await sb.from('projects').select('*, client:profiles!projects_client_id_fkey(name)').order('created_at',{ascending:false});
+  projects=data||[];
+  renderSidebar();
+}
+
+function renderSidebar(){
+  const el=document.getElementById('project-list');
+  if(!projects.length){el.innerHTML='<div style="font-size:12px;color:var(--hint);padding:.5rem">Nenhum projeto</div>';return;}
+  el.innerHTML=projects.map(p=>`
+    <div class="proj-item ${currentProject?.id===p.id?'active':''}" onclick="selectProject('${p.id}')">
+      <div class="proj-name"><span class="proj-dot dot-${p.status}"></span>${p.name}</div>
+      <div class="proj-type">${p.type||''}</div>
+    </div>`).join('');
+}
+
+function showNoProject(){
+  document.getElementById('no-project').style.display='flex';
+  document.getElementById('project-view').style.display='none';
+}
+
+async function selectProject(id){
+  const {data}=await sb.from('projects').select('*, client:profiles!projects_client_id_fkey(name,email)').eq('id',id).single();
+  currentProject=data;
+  renderSidebar();
+  renderProject();
+}
+
+// ===== RENDER PROJECT =====
+function renderProject(){
+  const p=currentProject;
+  document.getElementById('no-project').style.display='none';
+  document.getElementById('project-view').style.display='block';
+  document.getElementById('view-name').textContent=p.name;
+  document.getElementById('view-sub').textContent=(p.type||'')+(p.address?' · '+p.address:'');
+  const clientName=p.client?.name||'Cliente não vinculado';
+  const initials=clientName.split(' ').slice(0,2).map(n=>n[0]).join('').toUpperCase();
+  document.getElementById('view-avatar').textContent=initials;
+  document.getElementById('view-client').textContent=clientName;
+  document.getElementById('view-meta').textContent=[(p.area_m2?p.area_m2+'m²':''),p.start_date?'Início: '+fmtDate(p.start_date):''].filter(Boolean).join(' · ');
+  const sb2=document.getElementById('view-status');
+  sb2.className='badge badge-'+p.status;
+  sb2.textContent=statusLabel(p.status);
+  const aa=document.getElementById('architect-actions');
+  aa.innerHTML=currentProfile?.role==='architect'
+    ?`<button class="btn-add" onclick="openModal('modal-project')">+ Novo projeto</button>`:'';
+  document.getElementById('tab-fin-btn').style.display=currentProfile?.role==='architect'?'flex':'none';
+  switchTab('overview',document.querySelector('.tab'));
+}
+
+// ===== TABS =====
+function switchTab(id,el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('visible'));
+  el?.classList.add('active');
+  const panel=document.getElementById('tab-'+id);
+  panel.classList.add('visible');
+  const loaders={overview:loadOverview,projeto:loadProjStages,obra:loadObraStages,feedbacks:loadFeedbacks,historico:loadHistory,financeiro:loadFinanceiro};
+  if(loaders[id]) loaders[id]();
+}
+
+// ===== OVERVIEW =====
+async function loadOverview(){
+  const p=currentProject;
+  const [ps,os,fin]=await Promise.all([
+    sb.from('project_stages').select('status').eq('project_id',p.id),
+    sb.from('construction_stages').select('status').eq('project_id',p.id),
+    sb.from('financial_items').select('value,paid').eq('project_id',p.id)
+  ]);
+  const projPct=pct(ps.data||[]);
+  const obraPct=pct(os.data||[]);
+  const total=(fin.data||[]).filter(f=>f.value>0).reduce((a,f)=>a+f.value,0);
+  const pago=(fin.data||[]).filter(f=>f.paid).reduce((a,f)=>a+f.value,0);
+  const pagoPct=total>0?Math.round(pago/total*100):0;
+  const overall=Math.round((projPct+obraPct)/2);
+  document.getElementById('tab-overview').innerHTML=`
+    <div class="progress-bar"><div class="progress-fill" style="width:${overall}%"></div></div>
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Projeto</div><div class="metric-value blue">${projPct}%</div></div>
+      <div class="metric"><div class="metric-label">Obra</div><div class="metric-value blue">${obraPct}%</div></div>
+      <div class="metric"><div class="metric-label">Pago</div><div class="metric-value green">${pagoPct}%</div></div>
+    </div>
+    <div class="info-grid">
+      <div class="info-item"><div class="lbl">Contato</div><div class="val">${p.client?.email||'—'}</div></div>
+      <div class="info-item"><div class="lbl">Área</div><div class="val">${p.area_m2?p.area_m2+' m²':'—'}</div></div>
+      <div class="info-item"><div class="lbl">Início</div><div class="val">${p.start_date?fmtDate(p.start_date):'—'}</div></div>
+      <div class="info-item"><div class="lbl">Previsão de término</div><div class="val">${p.end_date?fmtDate(p.end_date):'—'}</div></div>
+    </div>
+    ${p.next_action?`<div style="margin-bottom:.75rem;font-size:12px;color:var(--hint);text-transform:uppercase;letter-spacing:.4px;font-weight:600">Próxima ação</div>
+    <div class="next-action-box"><div class="na-title">${p.next_action}</div>${p.next_action_date?`<div class="na-date">Prazo: ${fmtDate(p.next_action_date)}</div>`:''}</div>`:''}`;
+}
+
+function pct(arr){
+  if(!arr.length) return 0;
+  return Math.round(arr.filter(s=>s.status==='done').length/arr.length*100);
+}
+
+// ===== PROJECT STAGES =====
+async function loadProjStages(){
+  const {data}=await sb.from('project_stages').select('*').eq('project_id',currentProject.id).order('order_index');
+  renderStages('tab-projeto',data||[],'project');
+}
+
+async function loadObraStages(){
+  const {data}=await sb.from('construction_stages').select('*').eq('project_id',currentProject.id).order('order_index');
+  renderStages('tab-obra',data||[],'construction');
+}
+
+function renderStages(panelId,stages,type){
+  const isArch=currentProfile?.role==='architect';
+  const panel=document.getElementById(panelId);
+  const table=type==='project'?'project_stages':'construction_stages';
+  let html='';
+  if(isArch){
+    html+=`<div class="architect-controls">
+      <button class="btn-sm primary" onclick="openStageModal('${type}')">+ Adicionar etapa</button>
+    </div>`;
+  }
+  if(!stages.length){html+='<div class="empty">Nenhuma etapa cadastrada ainda.</div>';panel.innerHTML=html;return;}
+  html+='<div class="stages-list">';
+  for(const s of stages){
+    const icon=s.status==='done'?'✓':s.status==='current'?'▶':'○';
+    let actions='';
+    if(s.requires_client_approval&&!s.client_approved&&currentProfile?.role==='client'&&s.status==='current'){
+      actions=`<button class="btn-approve" onclick="approveStage('${table}','${s.id}','${type}')">Aprovar</button>`;
+    } else if(s.requires_client_approval&&s.client_approved){
+      actions=`<span class="approved-tag">✓ Aprovado</span>`;
+    }
+    if(isArch){
+      actions+=`<select class="form-select" style="font-size:12px;padding:4px 8px" onchange="updateStageStatus('${table}','${s.id}',this.value,'${type}')">
+        <option value="pending" ${s.status==='pending'?'selected':''}>Pendente</option>
+        <option value="current" ${s.status==='current'?'selected':''}>Em andamento</option>
+        <option value="done" ${s.status==='done'?'selected':''}>Concluído</option>
+      </select>`;
+    }
+    html+=`<div class="stage-row ${s.status}">
+      <div class="stage-icon ${s.status}">${icon}</div>
+      <div class="stage-info">
+        <div class="stage-name">${s.name}</div>
+        <div class="stage-date">${s.scheduled_date?fmtDate(s.scheduled_date):''}${s.notes?' · '+s.notes:''}</div>
+      </div>
+      <div class="stage-actions">${actions}</div>
+    </div>`;
+  }
+  html+='</div>';
+  panel.innerHTML=html;
+}
+
+async function approveStage(table,id,type){
+  await sb.from(table).update({client_approved:true,client_approved_at:new Date().toISOString()}).eq('id',id);
+  await logHistory(`Etapa aprovada pelo cliente`,currentProfile.name,'green');
+  toast('Etapa aprovada com sucesso!');
+  type==='project'?loadProjStages():loadObraStages();
+}
+
+async function updateStageStatus(table,id,status,type){
+  await sb.from(table).update({status,completed_date:status==='done'?new Date().toISOString():null}).eq('id',id);
+  await logHistory(`Etapa marcada como ${statusLabel2(status)}`,currentProfile.name,status==='done'?'green':status==='current'?'blue':'gray');
+  toast('Status atualizado!');
+  type==='project'?loadProjStages():loadObraStages();
+}
+
+// ===== FEEDBACKS =====
+async function loadFeedbacks(){
+  const {data}=await sb.from('feedbacks').select('*').eq('project_id',currentProject.id).order('created_at',{ascending:false});
+  const isClient=currentProfile?.role==='client';
+  let html='<div class="feedback-list">';
+  if(!data?.length) html+='<div class="empty">Nenhum feedback ainda.</div>';
+  for(const f of (data||[])){
+    html+=`<div class="feedback-card">
+      <div class="fb-top"><span class="fb-author">${f.author_name}</span><span class="fb-date">${fmtDateTime(f.created_at)}</span></div>
+      <div class="fb-text">${f.text}</div>
+      <div class="fb-bottom">
+        <span class="stars">${'★'.repeat(f.rating||0)}${'☆'.repeat(5-(f.rating||0))}</span>
+        <span class="fb-tag fb-tag-${f.tag}">${f.tag==='positivo'?'Positivo':f.tag==='melhoria'?'Melhoria':'Neutro'}</span>
+      </div>
+    </div>`;
+  }
+  html+='</div>';
+  if(isClient){
+    html+=`<div class="feedback-form" style="margin-top:1rem">
+      <div style="font-size:13px;font-weight:500;margin-bottom:.75rem">Novo feedback</div>
+      <textarea id="fb-text" placeholder="Escreva seu feedback..."></textarea>
+      <div class="rating-row">
+        <span style="font-size:12px;color:var(--muted)">Avaliação:</span>
+        <div class="rating-stars" id="star-row">
+          ${[1,2,3,4,5].map(i=>`<span onclick="setRating(${i})" data-val="${i}">☆</span>`).join('')}
+        </div>
+        <select class="form-select" id="fb-tag">
+          <option value="positivo">Positivo</option>
+          <option value="melhoria">Sugestão de melhoria</option>
+          <option value="neutro">Neutro</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button class="btn-save" onclick="submitFeedback()">Enviar feedback</button>
+      </div>
+    </div>`;
+  }
+  document.getElementById('tab-feedbacks').innerHTML=html;
+  window._rating=0;
+}
+
+function setRating(val){
+  window._rating=val;
+  document.querySelectorAll('#star-row span').forEach((s,i)=>{s.textContent=i<val?'★':'☆';});
+}
+
+async function submitFeedback(){
+  const text=document.getElementById('fb-text').value.trim();
+  if(!text){toast('Escreva um feedback antes de enviar.');return;}
+  await sb.from('feedbacks').insert({
+    project_id:currentProject.id,
+    author_id:currentUser.id,
+    author_name:currentProfile.name,
+    text,rating:window._rating||null,
+    tag:document.getElementById('fb-tag').value
+  });
+  await logHistory('Feedback enviado pelo cliente',currentProfile.name,'blue');
+  toast('Feedback enviado!');
+  loadFeedbacks();
+}
+
+// ===== HISTORY =====
+async function loadHistory(){
+  const {data}=await sb.from('history').select('*').eq('project_id',currentProject.id).order('created_at',{ascending:false});
+  let html='<div class="history-list">';
+  if(!data?.length) html+='<div class="empty">Nenhum evento registrado.</div>';
+  for(const h of (data||[])){
+    html+=`<div class="hist-item">
+      <div class="hist-dot dot-${h.color||'blue'}"></div>
+      <div><div class="hist-action">${h.action}${h.actor_name?' — <span style="color:var(--muted);font-size:12px">'+h.actor_name+'</span>':''}</div>
+      <div class="hist-time">${fmtDateTime(h.created_at)}</div></div>
+    </div>`;
+  }
+  html+='</div>';
+  document.getElementById('tab-historico').innerHTML=html;
+}
+
+async function logHistory(action,actorName,color='blue'){
+  await sb.from('history').insert({
+    project_id:currentProject.id,
+    action,actor_id:currentUser.id,actor_name:actorName,color
+  });
+}
+
+// ===== FINANCIAL =====
+async function loadFinanceiro(){
+  if(currentProfile?.role!=='architect'){document.getElementById('tab-financeiro').innerHTML='<div class="empty">Acesso restrito ao arquiteto.</div>';return;}
+  const {data}=await sb.from('financial_items').select('*').eq('project_id',currentProject.id).order('created_at');
+  const p=currentProject;
+  let html='';
+  for(const f of (data||[])){
+    html+=`<div class="fin-row">
+      <span class="fin-label">${f.label}</span>
+      <span class="fin-val ${f.paid?'green':''}">${fmtMoney(f.value)}${f.paid?' ✓':''}</span>
+    </div>`;
+  }
+  const total=p.contract_value||0;
+  const pago=p.paid_value||0;
+  html+=`<div class="fin-row"><span class="fin-label">Pago até agora</span><span class="fin-val green">${fmtMoney(pago)}</span></div>`;
+  html+=`<div class="fin-row"><span class="fin-label">Saldo pendente</span><span class="fin-val amber">${fmtMoney(total-pago)}</span></div>`;
+  html+=`<div class="fin-total"><span>Total do contrato</span><span>${fmtMoney(total)}</span></div>`;
+  html+=`<button class="btn-sm primary" style="margin-top:1rem" onclick="sendPrompt && sendPrompt('Quero registrar uma parcela financeira')">+ Registrar parcela</button>`;
+  document.getElementById('tab-financeiro').innerHTML=html;
+}
+
+// ===== MODALS =====
+function openModal(id){document.getElementById(id).style.display='flex';}
+function closeModal(id){document.getElementById(id).style.display='none';}
+
+async function saveProject(){
+  const name=document.getElementById('np-name').value.trim();
+  if(!name){toast('Informe o nome do projeto.');return;}
+  let clientId=null;
+  const clientEmail=document.getElementById('np-client-email').value.trim();
+  if(clientEmail){
+    const {data}=await sb.from('profiles').select('id').eq('email',clientEmail).single();
+    clientId=data?.id||null;
+  }
+  const {data,error}=await sb.from('projects').insert({
+    name,
+    type:document.getElementById('np-type').value,
+    address:document.getElementById('np-address').value,
+    area_m2:parseFloat(document.getElementById('np-area').value)||null,
+    start_date:document.getElementById('np-start').value||null,
+    contract_value:parseFloat(document.getElementById('np-value').value)||0,
+    next_action:document.getElementById('np-action').value,
+    architect_id:currentUser.id,
+    client_id:clientId,
+    status:'em_andamento'
+  }).select().single();
+  if(error){toast('Erro: '+error.message);return;}
+  closeModal('modal-project');
+  toast('Projeto criado!');
+  await loadProjects();
+  selectProject(data.id);
+}
+
+function openStageModal(type){
+  addingStageType=type;
+  document.getElementById('modal-stage-title').textContent=type==='project'?'Nova etapa de projeto':'Nova etapa de obra';
+  document.getElementById('ns-name').value='';
+  document.getElementById('ns-date').value='';
+  document.getElementById('ns-status').value='pending';
+  document.getElementById('ns-approval').checked=false;
+  document.getElementById('ns-notes').value='';
+  openModal('modal-stage');
+}
+
+async function saveStage(){
+  const name=document.getElementById('ns-name').value.trim();
+  if(!name){toast('Informe o nome da etapa.');return;}
+  const table=addingStageType==='project'?'project_stages':'construction_stages';
+  const {data:existing}=await sb.from(table).select('order_index').eq('project_id',currentProject.id).order('order_index',{ascending:false}).limit(1);
+  const nextIdx=(existing?.[0]?.order_index||0)+1;
+  await sb.from(table).insert({
+    project_id:currentProject.id,
+    name,
+    order_index:nextIdx,
+    status:document.getElementById('ns-status').value,
+    scheduled_date:document.getElementById('ns-date').value||null,
+    requires_client_approval:document.getElementById('ns-approval').checked,
+    notes:document.getElementById('ns-notes').value||null
+  });
+  await logHistory(`Etapa "${name}" adicionada`,currentProfile.name,'blue');
+  closeModal('modal-stage');
+  toast('Etapa salva!');
+  addingStageType==='project'?loadProjStages():loadObraStages();
+}
+
+// ===== HELPERS =====
+function fmtDate(d){if(!d)return'';const dt=new Date(d+'T12:00:00');return dt.toLocaleDateString('pt-BR');}
+function fmtDateTime(d){if(!d)return'';return new Date(d).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}
+function fmtMoney(v){return(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+function statusLabel(s){return s==='em_andamento'?'Em andamento':s==='concluido'?'Concluído':'Pausado';}
+function statusLabel2(s){return s==='done'?'concluído':s==='current'?'em andamento':'pendente';}
+
+// ===== CLOSE MODALS ON OVERLAY CLICK =====
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.style.display='none';}));
+</script>
+</body>
+</html>
